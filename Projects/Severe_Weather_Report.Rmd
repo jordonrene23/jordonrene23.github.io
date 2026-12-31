@@ -1,0 +1,425 @@
+---
+title: "Do Weather Type and Episode Duration Predict Property Damage in Washington State?"
+author: "JORDON MURRAY"
+date: "2026-12-09"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+
+# Research Question
+
+**How are weather type and episode duration associated with reported property damage in Washington State from September 2025 through August 2026?**
+
+
+I used NOAA's Storm Events Details data for 2025 and 2026. The outcome is reported property damage in U.S. dollars. My predictors are weather group (**Wildfire** or **Other Weather**) and reporting-episode duration in days. 
+
+I compared **Wildfire** with **Other Weather** because the sample sizes for the other weather types were very few. Combining them allowed me to compare the groups without fitting a separate coefficient for every weather type. Because I chose to group the smaller weather samples, it means the model cannot explain differences among floods, wind, snow, and other non-wildfire events. 
+
+The statistical methods I used on this dataset are **multiple linear regression, a natural spline comparison, regression diagnostics, a sensitivity analysis, and five-fold cross-validation**.
+
+## Prepare the Washington data
+
+```{r, echo=FALSE}
+
+library(ggplot2)
+library(splines)
+```
+
+```{r, include=FALSE}
+# Import NOAA data files
+file_2025 = "StormEvents_details-ftp_v1.0_d2025_c20261119.csv"
+file_2026 = "StormEvents_details-ftp_v1.0_d2026_c20261119.csv"
+stopifnot(file.exists(file_2025), file.exists(file_2026))
+
+weather_2025 = read.csv(file_2025)
+weather_2026 = read.csv(file_2026)
+weather_2025$CATEGORY = as.integer(weather_2025$CATEGORY)
+weather_combined = rbind(weather_2025, weather_2026)
+
+compare_cols = setdiff(names(weather_combined), "EVENT_ID")
+duplicate_records = duplicated(weather_combined[, compare_cols])
+removed_count = sum(duplicate_records)
+
+# Audit the records BEFORE applying the original cleaning rule.
+# Distinct EVENT_ID values may represent legitimate NOAA reports.
+study_rows = weather_combined$STATE == "WASHINGTON" &
+  weather_combined$BEGIN_YEARMONTH >= 202509 &
+  weather_combined$BEGIN_YEARMONTH <= 202608
+
+removed_wa = sum(duplicate_records & study_rows, na.rm = TRUE)
+removed_wa_episodes = unique(weather_combined$EPISODE_ID[
+  duplicate_records & study_rows])
+
+# Keep the same rule as the original report for comparability.
+weather_combined = weather_combined[!duplicate_records, ]
+
+# Convert reported amounts (1.00K or 2.50M into $)
+convert_damage = function(x) {
+  x = toupper(trimws(as.character(x)))
+  x[x %in% c("", "NA", "N/A", "NULL")] = NA_character_
+  suffix = ifelse(grepl("[KMB]$", x), sub(".*([KMB])$", "\\1", x), "")
+  amount = suppressWarnings(as.numeric(sub("[KMB]$", "", x)))
+  multiplier = ifelse(suffix == "K", 1000,
+                      ifelse(suffix == "M", 1e6,
+                             ifelse(suffix == "B", 1e9, 1)))
+  amount * multiplier
+}
+
+# Narrow time period to 12-month period.
+washington_data = subset(weather_combined,
+                         STATE == "WASHINGTON" &
+                         BEGIN_YEARMONTH >= 202509 &
+                         BEGIN_YEARMONTH <= 202608)
+washington_data$Property_Damage_USD = convert_damage(washington_data$DAMAGE_PROPERTY)
+washington_data$begin_datetime = as.POSIXct(
+  washington_data$BEGIN_DATE_TIME,
+  format = "%d-%b-%y %H:%M:%S", tz = "UTC")
+washington_data$end_datetime = as.POSIXct(
+  washington_data$END_DATE_TIME,
+  format = "%d-%b-%y %H:%M:%S", tz = "UTC")
+
+# Build one observation per NOAA episode.
+episode_ids = sort(unique(washington_data$EPISODE_ID))
+episode_rows = vector("list", length(episode_ids))
+
+for (i in seq_along(episode_ids)) {
+  events = washington_data[washington_data$EPISODE_ID == episode_ids[i], ]
+  damages = events$Property_Damage_USD
+  start_date = if (all(is.na(events$begin_datetime))) as.POSIXct(NA) else
+    min(events$begin_datetime, na.rm = TRUE)
+  end_date = if (all(is.na(events$end_datetime))) as.POSIXct(NA) else
+    max(events$end_datetime, na.rm = TRUE)
+
+  episode_rows[[i]] = data.frame(
+    EPISODE_ID = episode_ids[i],
+    Event_Records = nrow(events),
+    Missing_Damage_Records = sum(is.na(damages)),
+    Positive_Damage_Records = sum(damages > 0, na.rm = TRUE),
+    Zero_Damage_Records = sum(damages == 0, na.rm = TRUE),
+    Property_Damage_USD = if (all(is.na(damages))) NA_real_ else
+      sum(damages, na.rm = TRUE),
+    Wildfire = any(events$EVENT_TYPE == "Wildfire", na.rm = TRUE),
+    Duration_Days = as.numeric(difftime(end_date, start_date, units = "days"))
+  )
+}
+
+wa_episode_summary = do.call(rbind, episode_rows)
+wa_episode_summary$Weather_Group = factor(
+  ifelse(wa_episode_summary$Wildfire, "Wildfire", "Other Weather"),
+  levels = c("Other Weather", "Wildfire"))
+wa_episode_summary$Log_Damage = log1p(wa_episode_summary$Property_Damage_USD)
+
+wa_model_data = na.omit(wa_episode_summary[, c(
+  "EPISODE_ID", "Event_Records", "Missing_Damage_Records",
+  "Positive_Damage_Records", "Zero_Damage_Records",
+  "Property_Damage_USD", "Wildfire", "Duration_Days",
+  "Weather_Group", "Log_Damage")])
+
+```
+
+```{r episode-summary-tables, echo=FALSE, warning=FALSE, message=FALSE}
+
+episode_counts = data.frame(
+  Description = c(
+    "Total reporting episodes",
+    "Episodes used in regression",
+    "Episodes with multiple event records",
+    "Episodes with mixed zero and positive damage",
+    "Episodes with only zero damage",
+    "Episodes with all missing damage"
+  ),
+  Count = c(
+    nrow(wa_episode_summary),
+    nrow(wa_model_data),
+    sum(wa_episode_summary$Event_Records > 1),
+    sum(wa_episode_summary$Positive_Damage_Records > 0 &
+        wa_episode_summary$Zero_Damage_Records > 0),
+    sum(wa_episode_summary$Zero_Damage_Records > 0 &
+        wa_episode_summary$Positive_Damage_Records == 0 &
+        wa_episode_summary$Missing_Damage_Records == 0),
+    sum(is.na(wa_episode_summary$Property_Damage_USD))
+  )
+)
+
+knitr::kable(
+  episode_counts,
+  caption = "Washington State Episode Summary",
+  row.names = FALSE
+)
+
+# Duplicate Audit
+duplicate_audit = data.frame(
+  Check = c("Records flagged in full 2025-2026 input",
+            "Flagged records in Washington study period",
+            "Distinct Washington episode IDs affected"),
+  Count = c(removed_count, removed_wa, length(removed_wa_episodes))
+)
+knitr::kable(duplicate_audit, row.names = FALSE,
+             caption = "Review of the original duplicate-removal rule")
+```
+
+**Data preparation notes.** 
+
+In my Washington study sample I identified **81 reporting episodes**, including **59 single-record** and **22 multiple-record episodes**. **7** episodes mixed positive and zero damage reports; **19** contained only zero-damage records, and **0** had entirely missing episode damage. I kept the zero-damage event records because they still describe reported weather activity. The property-damage sums have not been fully verified, particularly for continuing wildfires reported across different months.
+
+My initial cleaning flagged **134** across the two-year input that matched other records in every field except `EVENT_ID`. Of these, **0** belonged to the Washington study period, affecting **0** episode IDs. I retained the original cleaning rule so I could reproduce the model results, but a distinct `EVENT_ID` may identify a legitimate NOAA report. Therefore, the rule should not be treated as proof that those records were duplicates. If any Washington records were flagged, I would need to compare results with and without the rule before interpreting them as independent event reports.
+
+The Washington wildfire records reported positive property damage in **47** records, with a sum of approx $1.752 billion in event-level estimates. That number is a **sum of recorded estimates**, not an independently verified total of unique property losses because I could not verify whether each value was unique or duplicated.
+
+# Exploratory Analysis and Visualizations
+
+The reported damage amounts are extremely uneven. I used `log(1 + property damage)` to make zero and very large amounts easier to compare on the same graph. The dollar labels represent the original damage amounts, just displayed on a log scale.
+
+```{r damage-distribution}
+damage_breaks = c(0, 1000, 10000, 100000, 1e6, 1e7, 1e8, 1e9)
+damage_labels = c("$0", "$1K", "$10K", "$100K", "$1M",
+                   "$10M", "$100M", "$1B")
+
+color_groups = c("Other Weather" = "#00CFC8", "Wildfire" = "#B026FF")
+
+ggplot(wa_model_data, aes(x = Log_Damage, fill = Weather_Group)) +
+  geom_histogram(binwidth = 1, color = "white", alpha = 0.9) +
+  facet_wrap(~Weather_Group, scales = "free_y") +
+  scale_fill_manual(values = color_groups) +
+  scale_x_continuous(breaks = log1p(damage_breaks), labels = damage_labels) +
+  labs(title = "Washington Severe Weather Property Damage",
+       subtitle = "September 2025 - August 2026",
+       x = "Reported property damage (USD, log scale)",
+       y = "Number of episodes") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+**My observation:** 
+
+Wildfire episodes generally report substantially higher property damage than other weather episodes. Other weather has a large cluster at zero reported damage, while wildfire episodes are mostly concentrated at higher damage levels. That difference is important when choosing a regression model.
+
+```{r duration-graph}
+ggplot(wa_model_data,
+       aes(x = Duration_Days, y = Log_Damage, color = Weather_Group)) +
+  geom_point(size = 2.6, alpha = 0.8) +
+  geom_smooth(method = "loess", se = FALSE, linewidth = 1.1) +
+  scale_color_manual(values = color_groups) +
+  scale_y_continuous(breaks = log1p(damage_breaks), labels = damage_labels) +
+  labs(title = "Episode Duration and Property Damage",
+       subtitle = "Washington State | September 2025 - August 2026",
+       x = "Episode duration (days)",
+       y = "Reported property damage (USD, log scale)",
+       color = "Weather group") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank())
+```
+
+**My observation:** 
+
+The curves look nonlinear. For **wildfire** episodes, property damage seems to rise early, flatten out, and then decrease slightly among longer duration reporting episodes. **Other weather** shows a much more interesting curve, probably because of its multiple zero-damage episodes and the limited number of longer episodes. I used statistical tests rather than assuming the curved lines meant a spline was better.
+
+Wildfire episodes generally reported much higher property damage even when they contained just one event record. Both weather groups showed uncertain upward trends between event-record count and damage, but a few observations may have influenced those lines. I did not include event-record count in my final regression.
+
+# Regression Models
+
+I compared a multiple linear regression using linear duration with a natural spline. Both models use the same weather-group predictor and the same log-transformed property damage outcome.
+
+```{r model-comparison, echo=FALSE}
+model_linear = lm(Log_Damage ~ Duration_Days + Weather_Group,
+                   data = wa_model_data)
+model_spline = lm(Log_Damage ~ ns(Duration_Days, df = 3) + Weather_Group,
+                   data = wa_model_data)
+
+anova_table = as.data.frame(anova(model_linear, model_spline))
+anova_table$Model = c("Linear duration", "Natural spline")
+anova_table = anova_table[, c("Model", "Res.Df", "RSS", "Df", "Sum of Sq", "F", "Pr(>F)")]
+knitr::kable(anova_table, digits = 3, row.names = FALSE,
+             col.names = c("Model", "Residual df", "RSS", "Added df", "SS improvement", "F", "p-value"),
+             caption = "Linear duration compared with a natural spline")
+aic_table = AIC(model_linear, model_spline)
+aic_table$Model = c("Linear duration", "Natural spline")
+knitr::kable(aic_table[, c("Model", "df", "AIC")], digits = 2,
+             row.names = FALSE,
+             caption = "Model AIC comparison (lower is better)")
+```
+
+**My summary:** 
+
+In the ANOVA comparison, the F-stat was **0.8012** and the p-value was **0.4525**, greater than 0.05. There isn't sufficient evidence that adding the spline improves the fit. The linear model's AIC was **453.33**, compared with **455.64** for the spline. These results favor keeping linear duration instead of using the natural spline. The AIC difference is slight, so it is not proof that the underlying relationship is perfectly linear.
+
+```{r linear-results}
+# Regression coefficient
+linear_summary = summary(model_linear)
+coefficients = as.data.frame(linear_summary$coefficients)
+regression_table = data.frame(
+  Predictor = c("Intercept", "Episode duration (days)",
+                "Wildfire (vs. other weather)"),
+  Estimate = sprintf("%.4f", coefficients[, "Estimate"]),
+  Std_Error = sprintf("%.4f", coefficients[, "Std. Error"]),
+  t_value = sprintf("%.3f", coefficients[, "t value"]),
+  p_value = ifelse(coefficients[, "Pr(>|t|)"] < 0.0001,
+                   "<0.0001", sprintf("%.4f", coefficients[, "Pr(>|t|)"]))
+)
+knitr::kable(
+  regression_table, row.names = FALSE,
+  col.names = c("Predictor", "Estimate", "Std. error", "t-value", "p-value"),
+  caption = "Multiple linear regression coefficients"
+)
+
+model_fit = data.frame(
+  R_squared = linear_summary$r.squared,
+  Adjusted_R_squared = linear_summary$adj.r.squared,
+  Residual_Standard_Error = linear_summary$sigma
+)
+knitr::kable(model_fit, digits = 4, row.names = FALSE,
+             col.names = c("R-squared", "Adjusted R-squared", "Residual standard error"),
+             caption = "Linear model fit statistics")
+```
+
+**My summary:** 
+
+The regression explains **67.34% of the variation in log-transformed reported property damage** (adjusted $R^2$ approx **66.5%**) across the 81 episodes. The **wildfire** coefficient was approx **9.0564** and was highly statistically significant ($p \approx 3.41 \times 10^{-10}$). **Wildfire** episodes had substantially higher predicted log-transformed damage than **other weather** episodes, after accounting for duration. The duration coefficient was approx **0.1089**, but its p-value of **0.061** was slightly above 0.05. As I see it, weather group appears more strongly associated with property damage than duration.
+
+# Regression Diagnostics
+
+```{r diagnostic-plots}
+op = par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot(model_linear)
+par(op)
+```
+
+**Residuals vs. Fitted.** I see two clusters of fitted values, one near 5, and another near 14–17. That appears to be because wildfire status separates episodes with very different predicted damage. 
+
+**Normal Q-Q.** The points don't consistently follow the straight reference line, suggesting that the residuals may not follow a normal distribution. 
+
+**Scale-Location.** The negative trend suggests the spread of errors differs across fitted values. This is something to consider because normal linear regression's standard errors and significance tests assume a consistent error variance. 
+
+**Residuals vs. Leverage.** A few observations warrant attention. An unusual episode should not be deleted just because its value differs from other episodes.
+
+# Sensitivity Analysis
+
+I checked whether the most influential episode changed the result. I want to know if I should exclude it or not.
+
+```{r sensitivity}
+# Cook's distance.
+influence_results = wa_model_data
+influence_results$Cooks_Distance = cooks.distance(model_linear)
+influence_results = influence_results[
+  order(-influence_results$Cooks_Distance), ]
+
+knitr::kable(head(influence_results[, c(
+  "EPISODE_ID", "Weather_Group", "Duration_Days",
+  "Property_Damage_USD", "Cooks_Distance")], 3),
+  digits = 4, caption = "Highest Cook's distance observations")
+
+# Exclude the influential episode
+highest_influence = influence_results$EPISODE_ID[1]
+sensitivity_data = subset(wa_model_data, EPISODE_ID != highest_influence)
+model_sensitivity = lm(Log_Damage ~ Duration_Days + Weather_Group,
+                       data = sensitivity_data)
+
+comparison = data.frame(
+  Predictor = names(coef(model_linear)),
+  Original = unname(coef(model_linear)),
+  Without_Top_Influence = unname(coef(model_sensitivity))
+)
+knitr::kable(comparison, digits = 4,
+             caption = "Coefficient sensitivity to the most influential episode")
+
+sensitivity_fit = data.frame(
+  Model = c("Original", "Without top influence"),
+  Adjusted_R2 = c(summary(model_linear)$adj.r.squared,
+                  summary(model_sensitivity)$adj.r.squared)
+)
+knitr::kable(sensitivity_fit, digits = 4,
+             caption = "Adjusted R-squared sensitivity")
+```
+
+**My summary:** 
+
+The most influential episode was Episode_ID **218036**, an aprox 1–2 day wildfire episode reporting only **$1,000** in property damage. This surprised me because it is not the largest fire. Excluding it in a sensitivity check changed the adjusted $R^2$ from **0.6650** to **0.6789**, an increase of about **1.38 percentage points**. The duration coefficient decreased by about **24%**, while the wildfire coefficient increased approx **6.4%**. This shows some sensitivity, especially for duration. 
+
+# Five-Fold Cross-Validation
+
+I compared a simple weather-only model with the multiple regression containing weather group and episode duration. Lower RMSE and MAE indicate lower prediction errors on the **log-damage scale**.
+
+```{r cross-validation}
+# Five-fold cross-validation
+set.seed(435)
+n = nrow(wa_model_data)
+fold = sample(rep(1:5, length.out = n))
+
+actual = wa_model_data$Log_Damage
+pred_weather = rep(NA_real_, n)
+pred_duration = rep(NA_real_, n)
+
+for (k in 1:5) {
+  training = wa_model_data[fold != k, ]
+  testing = wa_model_data[fold == k, ]
+
+  model_a = lm(Log_Damage ~ Weather_Group, data = training)
+  model_b = lm(Log_Damage ~ Weather_Group + Duration_Days, data = training)
+
+  pred_weather[fold == k] = predict(model_a, newdata = testing)
+  pred_duration[fold == k] = predict(model_b, newdata = testing)
+}
+
+# Calculate overall prediction error
+cv_comparison = data.frame(
+  Model = c("Weather_Duration", "Weather_Only"),
+  RMSE = c(sqrt(mean((actual - pred_duration)^2)),
+           sqrt(mean((actual - pred_weather)^2))),
+  MAE = c(mean(abs(actual - pred_duration)),
+          mean(abs(actual - pred_weather)))
+)
+cv_comparison = cv_comparison[order(cv_comparison$RMSE), ]
+knitr::kable(cv_comparison, digits = 3,
+             caption = "Five-fold cross-validation errors")
+```
+
+```{r cv chart}
+ggplot(cv_comparison, aes(x = Model, y = RMSE, fill = Model)) +
+  geom_col(width = 0.58) +
+  geom_text(aes(label = sprintf("%.2f", RMSE)), vjust = -0.5, size = 4.4) +
+  scale_fill_manual(values = c("Weather_Only" = "#00CFC8",
+                               "Weather_Duration" = "#B026FF")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Cross-Validation Model Comparison",
+       subtitle = "Five folds",
+       x = NULL, y = "RMSE (log-transformed property damage)") +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+```
+
+**My summary:** 
+
+The **weather + duration** model performed just slightly better than the **weather-only** model. RMSE was approx **3.889 vs 3.935**, and MAE was approx **3.155 vs 3.323**. This improvement is considered modest and comes from a single five-fold cross-validation, however, it is not definitive evidence of better future predictions. I chose the model with **Weather Group + Episode Duration** because it had slightly lower prediction error and let me examine a categorical and a numerical predictor together.
+
+# Discussion and Conclusion
+
+After performing my analysis, the statistics suggest that **weather group is strongly associated with reported property damage** in Washington's NOAA reporting episodes. Wildfires stand out from other weather types, even after accounting for reporting-episode duration. **Duration** shows a weaker positive association and does not meet the 0.05 significance test in my linear model. Even though the exploratory duration curve appeared nonlinear, the spline comparison did not show enough statistical improvement to support a more complex model, like a spline.
+
+The regression explained a substantial share of the variation in **log-transformed** damage amounts, but a strong R-squared does not provide enough proof that the model assumptions hold. The Q-Q and Scale-Location plots differ from residual normality and equal error variance, so the usual significance tests should be interpreted carefully. For example, one relatively low-damage wildfire episode affected the duration coefficient in a sensitivity analysis. Cross-validation somewhat favored the two-predictor model over weather group alone. 
+
+**Analysis Limitations**
+The main reporting limitation is that a continuing wildfire can have separate monthly episode IDs. For example, the original investigation found similar narratives for the **Little Giant Fire** in July and August 2026, each with **$89 million** in reported damage, and a Northeast Blue Mountains fire with different damage amounts in July and August. This does not prove the reported damage estimates are duplicates or separately recording losses. Because of this limitation, I interpret the values as **NOAA-reported episode-level estimates**, not unique verified disaster costs. My original record-cleaning rule that removed records matching in all fields except `EVENT_ID` also requires careful consideration, since distinct event IDs are not proof of repeated observations. The data-preparation audit reports whether that rule affected Washington records in the study period.
+
+**My answer to the research question:** 
+
+Wildfire status is more strongly associated with log-transformed reported property damage than episode duration in this Washington sample. Including duration slightly improves prediction in my cross-validation, but the evidence for an independent duration effect is weaker. The findings describe **associations in reported records**, not cause. Future research could investigate whether other factors such as temperature or proximity to populated areas help explain differences in wildfire property damage or duration.  
+
+# Data Source
+
+NOAA National Centers for Environmental Information (NCEI). *Storm Events Database*. https://www.ncei.noaa.gov/access/storm-events-database/
+
+NOAA NCEI. *Storm Events directory*. https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
+
+Source files: `StormEvents_details-ftp_v1.0_d2025_c20261119.csv` and `StormEvents_details-ftp_v1.0_d2026_c20261119.csv` (the latter downloaded from an archive listed as last modified November 19, 2026).
+
