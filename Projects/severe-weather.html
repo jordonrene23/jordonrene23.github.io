@@ -33,13 +33,116 @@
         <h1>Destructive Weather Patterns</h1>
         <p>STAT 435 • Independent research • Fall 2026</p>
       </header>
-      <div class="project-content"><h2>The mystery</h2>
-              <p>Which combinations of severe weather events are most destructive, and how do their patterns vary across seasons and regions?</p>
-              <h2>My investigation</h2>
-              <p>Using NOAA storm event records, I examined weather episodes, damage, seasonal differences, and the complexities of comparing events with different durations and observation counts.</p>
-              <ul class="tools"><li>R</li><li>Multivariate statistics</li><li>Exploratory analysis</li><li>Data visualization</li></ul>
-              <!-- Add verified project report and source code links here. -->
-              <p class="case-note">Full case report and code coming soon.</p></div>
+      
+    <div class="project-content">
+    
+      <h2>The mystery</h2>
+      <p>
+        What makes a weather event more destructive?
+        Is it the type of weather, how long it lasts,
+        or a combination of both?
+      </p>
+      <p>
+        Living in Washington State, I wanted to investigate
+        the relationships between weather events and
+        reported property damage using real NOAA data.
+      </p>
+    
+      <h2>The evidence</h2>
+      <p>
+        I examined 81 NOAA weather reporting episodes in
+        Washington State between September 2025 and August 2026.
+        I compared wildfire episodes with other severe weather
+        events while accounting for episode duration.
+      </p>
+    
+      <h2>My investigation</h2>
+      <p>
+        I approached this dataset like an investigation.
+        Before drawing conclusions, I examined potential
+        duplicate records, questioned unusual observations,
+        compared statistical models, and investigated
+        limitations in the reporting process.
+      </p>
+    
+      <ul class="tools">
+        <li>R</li>
+        <li>R Markdown</li>
+        <li>Multiple linear regression</li>
+        <li>Natural splines</li>
+        <li>Regression diagnostics</li>
+        <li>Sensitivity analysis</li>
+        <li>Five-fold cross-validation</li>
+        <li>Data visualization</li>
+      </ul>
+    
+      <h2>The findings</h2>
+      <ul>
+        <li>My regression model explained 67.34% of the
+            variation in log-transformed reported property damage.</li>
+        <li>Wildfire status had a stronger statistical
+            association with reported damage than episode duration.</li>
+        <li>Episode duration did not meet the 0.05
+            statistical significance threshold (p = 0.061).</li>
+        <li>A sensitivity analysis revealed that an unusual
+            low-damage wildfire episode influenced the model.</li>
+        <li>Cross-validation showed a modest improvement
+            when duration was included in the model.</li>
+      </ul>
+    
+      <h2>What the evidence cannot tell us</h2>
+      <p>
+        A continuing wildfire may appear in multiple NOAA
+        reporting episodes. Reported damage estimates are
+        therefore not necessarily verified unique property losses.
+        Regression diagnostics also revealed limitations
+        involving residual normality and unequal error variance.
+        My findings describe associations, not causation.
+      </p>
+    
+      <h2>The case report</h2>
+    
+      <div class="actions">
+        <a class="button primary"
+           href="severe-weather-report.pdf"
+           target="_blank"
+           rel="noopener noreferrer">
+          Read Full Investigation Report ↗
+        </a>
+    
+        <a class="button secondary"
+           href="severe-weather-analysis.Rmd"
+           download>
+          Download R Analysis Code
+        </a>
+    
+        <a class="button secondary"
+           href="https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/"
+           target="_blank"
+           rel="noopener noreferrer">
+          View NOAA Data Source ↗
+        </a>
+      </div>
+    
+      <h2>Reproducing the investigation</h2>
+      <p>
+        The R Markdown analysis uses the following NOAA
+        Storm Events Details CSV files. Place both files
+        in the same directory as the R Markdown file.
+      </p>
+    
+      <ul>
+        <li>StormEvents_details-ftp_v1.0_d2025_c20261119.csv</li>
+        <li>StormEvents_details-ftp_v1.0_d2026_c20261119.csv</li>
+      </ul>
+    
+      <p class="case-note">
+        STAT 435 | Independent Research | Fall 2026<br>
+        Investigated by Jordon Murray.
+      </p>
+    
+    </div>
+
       <div class="actions"><a class="button secondary" href="../data-analysis.html">Explore all case files</a></div>
     </article>
   </main>
