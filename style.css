@@ -476,3 +476,33 @@ main { flex: 1; }
   .contact-details { width: 100%; }
   .contact-portrait { max-width: 230px; }
 }
+/* Contact page layout correction */
+
+.contact-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 80px;
+    align-items: center;
+    max-width: 1000px;
+}
+
+.contact-details {
+    width: 100%;
+    max-width: 320px;
+    justify-self: end;
+}
+
+.contact-portrait img {
+    width: 100%;
+    height: auto;
+}
+
+@media (max-width: 768px) {
+    .contact-layout {
+        grid-template-columns: 1fr;
+        gap: 30px;
+    }
+
+    .contact-details {
+        justify-self: center;
+    }
+}
