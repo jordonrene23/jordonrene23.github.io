@@ -33,13 +33,217 @@
         <h1>Global Earthquakes</h1>
         <p>DATA 319 • Independent research • Fall 2026</p>
       </header>
-      <div class="project-content"><h2>The mystery</h2>
-              <p>How do earthquake magnitude and depth relate, and what role does geographic location play?</p>
-              <h2>My investigation</h2>
-              <p>Living in the Pacific Northwest made this question particularly interesting to me. While examining the global earthquake data, I noticed unusual reporting patterns and narrowed the study period to improve comparability before exploring geographic and statistical relationships.</p>
-              <ul class="tools"><li>Python</li><li>Geospatial analysis</li><li>Regression</li><li>Data validation</li></ul>
-              <!-- Add verified project report and source code links here. -->
-              <p class="case-note">Full case report and code coming soon.</p></div>
+     
+    <div class="project-content">
+    
+      <h2>The mystery</h2>
+      <p>
+        Does the location of an earthquake influence its
+        magnitude and depth? And how much of what we observe
+        is influenced by the way earthquakes are measured?
+      </p>
+    
+      <p>
+        Growing up in the Pacific Northwest, I experienced
+        earthquakes firsthand, including the 2001 Nisqually
+        earthquake. Those experiences, along with my fascination
+        with natural disasters, inspired me to investigate
+        global seismic activity.
+      </p>
+    
+      <h2>The evidence</h2>
+      <p>
+        My original dataset contained 11,808 earthquake
+        observations from 2020 through 2026. After investigating
+        inconsistencies in reporting practices, I narrowed my
+        analysis to 6,348 observations from 2023 through 2026.
+      </p>
+    
+      <p>
+        I combined earthquake records derived from the USGS
+        catalog with geographical boundary data from Natural
+        Earth and Marine Regions to classify earthquakes
+        by continent, ocean, and location type.
+      </p>
+    
+      <h2>My investigation</h2>
+      <p>
+        This investigation took an unexpected turn when I
+        discovered unusual concentrations of reported
+        earthquake depths at exactly 10 and 35 kilometers.
+        Rather than accepting those values at face value,
+        I investigated changes in reporting patterns.
+      </p>
+    
+      <p>
+        What began as an investigation into the physical
+        characteristics of earthquakes evolved into an
+        investigation of how seismic events are measured,
+        recorded, and reported across the globe.
+      </p>
+    
+      <ul class="tools">
+        <li>Python</li>
+        <li>Jupyter Notebook</li>
+        <li>Pandas</li>
+        <li>GeoPandas</li>
+        <li>NumPy</li>
+        <li>Matplotlib</li>
+        <li>Seaborn</li>
+        <li>MANOVA</li>
+        <li>Principal component analysis</li>
+        <li>Regression</li>
+        <li>Geospatial analysis</li>
+        <li>Hypothesis testing</li>
+      </ul>
+    
+      <h2>The findings</h2>
+    
+      <ul>
+        <li>Earthquake magnitude and depth had a very weak
+            positive linear correlation (r = 0.0994).</li>
+    
+        <li>MANOVA provided exploratory statistical evidence
+            that magnitude and depth jointly differed
+            across continental land regions
+            (Pillai's trace = 0.1990, p &lt; 0.0001).</li>
+    
+        <li>Principal component analysis reduced eight
+            seismic variables to three principal components,
+            explaining 63.39% of total variation.</li>
+    
+        <li>Oceanic earthquakes generally had fewer
+            contributing seismic stations and greater
+            reported horizontal measurement uncertainty.</li>
+    
+        <li>Geospatial mapping revealed concentrations of
+            recorded earthquakes around the Pacific Ring
+            of Fire and oceanic ridges.</li>
+    
+        <li>Deep earthquakes were concentrated near areas
+            including Fiji and western South America.</li>
+      </ul>
+    
+      <h2>What the evidence cannot tell us</h2>
+    
+      <p>
+        The analysis was limited to earthquakes with a
+        magnitude of at least 5.0 reported by one seismic
+        reporting network between 2023 and 2026.
+      </p>
+    
+      <p>
+        Statistical assumption violations, unequal
+        continental sample sizes, and geographic
+        classification limitations require caution
+        when interpreting the results.
+      </p>
+    
+      <p>
+        Individual seismic station locations and tectonic
+        plate boundaries were not directly analyzed.
+        The exact cause of the unusual depth reporting
+        patterns could not be verified.
+      </p>
+    
+      <p>
+        Fewer recorded earthquakes do not necessarily
+        indicate lower seismic hazard. My findings
+        describe associations rather than causation.
+      </p>
+    
+      <h2>The next investigation</h2>
+      <p>
+        If I were to continue this research, I would
+        incorporate seismic station locations and
+        tectonic plate boundaries to better understand
+        the relationship between geographic location,
+        station coverage, and reporting uncertainty.
+      </p>
+    
+      <h2>The case report</h2>
+    
+      <div class="actions">
+    
+        <a class="button primary"
+           href="earthquakes-report.pdf"
+           target="_blank"
+           rel="noopener noreferrer">
+          Read Full Investigation Report ↗
+        </a>
+    
+        <a class="button secondary"
+           href="earthquakes-analysis.html"
+           target="_blank"
+           rel="noopener noreferrer">
+          Explore Python Analysis ↗
+        </a>
+    
+        <a class="button secondary"
+           href="earthquakes-analysis.ipynb"
+           download>
+          Download Python Notebook
+        </a>
+    
+        <a class="button secondary"
+           href="earthquakes-presentation.pdf"
+           target="_blank"
+           rel="noopener noreferrer">
+          View Research Presentation ↗
+        </a>
+    
+      </div>
+    
+      <h2 style="margin-top: 30px;">Original evidence sources</h2>
+    
+      <ul>
+        <li>
+          <a href="https://www.kaggle.com/datasets/zaneneave/global-earthquakes-2020-2026"
+             target="_blank" rel="noopener noreferrer">
+            Kaggle — Global Earthquakes 2020–2026
+          </a>
+        </li>
+    
+        <li>
+          <a href="https://earthquake.usgs.gov/data/comcat/data-eventterms.php"
+             target="_blank" rel="noopener noreferrer">
+            USGS — Comprehensive Earthquake Catalog
+          </a>
+        </li>
+    
+        <li>
+          <a href="https://www.naturalearthdata.com/"
+             target="_blank" rel="noopener noreferrer">
+            Natural Earth — Geographic Boundaries
+          </a>
+        </li>
+    
+        <li>
+          <a href="https://www.marineregions.org/downloads.php"
+             target="_blank" rel="noopener noreferrer">
+            Marine Regions — Global Oceans and Seas
+          </a>
+        </li>
+      </ul>
+    
+      <h2>Reproducing the investigation</h2>
+    
+      <p>
+        The Python notebook requires the original Kaggle
+        earthquake dataset, Natural Earth country boundaries,
+        the Marine Regions Global Oceans and Seas GeoPackage,
+        and the Python libraries imported in the notebook.
+        The notebook also generates an intermediate
+        classified earthquake CSV file.
+      </p>
+    
+      <p class="case-note">
+        DATA 319 | Independent Research | Fall 2026<br>
+        Investigated by Jordon Murray.
+      </p>
+    
+    </div>
+
       <div class="actions"><a class="button secondary" href="../data-analysis.html">Explore all case files</a></div>
     </article>
   </main>
