@@ -1,60 +1,54 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Jordon Murray | Digital Portfolio</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Jordon Murray's professional portfolio: data analysis, investigative research and digital storytelling.">
+  <meta name="theme-color" content="#15191e">
+  <title>The Data Investigator | Jordon Murray</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
-<body>
-    <header class="site-header">
-        <div class="header-content">
-            <p class="eyebrow">Digital Portfolio</p>
-            <h1>Jordon Murray</h1>
-            <p class="tagline">Data Analytics Student • Digital Creator • Events Expert</p>
-        </div>
-    </header>
-
-    <nav>
-        <a class="active" href="index.html">Home</a>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="wordmark" href="index.html" aria-label="Jordon Murray, home">
+        <span class="monogram" aria-hidden="true">JM<span>.</span></span>
+        <span>Jordon Murray<small>The Data Investigator</small></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="index.html" aria-current="page">Home</a>
         <a href="about.html">About Me</a>
         <a href="portfolio.html">Portfolio</a>
-        <a href="contact.html">Contact</a>
-    </nav>
-
-    <main class="hero">
-        <section class="hero-text">
-            <h2>Turning information into insight, stories, and useful digital experiences.</h2>
-            <p>
-                Welcome to my digital portfolio. This site highlights my creative side, in addition to my technical work from my time as a DTC student at Washington State University. My interests include data analytics, digital communication, web design, and storytelling.
-            </p>
-
-            <p>
-               I enjoy using digital platforms like podcasts, TikTok, and YouTube to learn, connect, and explore creative ideas. The projects I seek are those that mix creativity with structure: organizing information, finding patterns, designing clear layouts, and communicating ideas in a way that feels both useful and human.
-            </p>
-
-            <a class="button" href="portfolio.html">View My Various Projects</a>
-        </section>
-
-        <aside class="data-card">
-            <h3>Portfolio Snapshot</h3>
-            <div class="stat">
-                <span>01</span>
-                <p>Data analysis and research</p>
-            </div>
-            <div class="stat">
-                <span>02</span>
-                <p>Web design and digital media</p>
-            </div>
-            <div class="stat">
-                <span>03</span>
-                <p>Writing, communication, and storytelling</p>
-            </div>
-        </aside>
-    </main>
-
-    <footer>
-        <p>&copy; 2026 Jordon Murray | Digital Portfolio</p>
-    </footer>
+        <a href="resume.html">Résumé</a>
+        <a href="contact.html" class="nav-contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero container" id="home" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Data analytics / Digital storytelling</p>
+        <h1 id="hero-title">Hi, I'm Jordon.<br><em>I investigate data.</em></h1>
+        <p class="hero-lead">Every dataset is a mystery.</p>
+        <p>Is it a whodunit? A question of where something went, or how it happened? You bring the mystery. I'll examine the evidence, follow the leads, and see what the data has to say.</p>
+        <div class="actions">
+          <a class="button primary" href="portfolio.html">Explore my investigations <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="about.html">Meet Jordon</a>
+        </div>
+      </div>
+      <figure class="hero-visual">
+        <div class="hero-image" role="img" aria-label="An atmospheric investigator's desk with research notes, charts and a map"></div>
+        <figcaption><span>Curiosity. Evidence. Discovery.</span><span>Always asking why.</span></figcaption>
+      </figure>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-wrap">
+      <span>© 2026 Jordon Murray</span>
+      <span>Based in Olympia, Washington</span>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
 </body>
 </html>
