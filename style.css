@@ -502,7 +502,14 @@ main { flex: 1; }
         gap: 30px;
     }
 
-    .contact-details {
+   .contact-details {
         justify-self: center;
     }
+}
+
+/* Preserve natural portrait colors */
+.contact-portrait img,
+.portrait-frame img {
+    filter: none;
+    opacity: 1;
 }
