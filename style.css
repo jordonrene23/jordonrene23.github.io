@@ -513,3 +513,13 @@ main { flex: 1; }
     filter: none;
     opacity: 1;
 }
+/* Portfolio category images */
+
+.category-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border: 1px solid #bca36d;
+    margin-bottom: 22px;
+}
